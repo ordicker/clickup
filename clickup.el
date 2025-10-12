@@ -31,6 +31,48 @@
 
 ;;; Code:
 
+(require 'vtable) ;;TODO: necessary ?
+(require 'plz)
+
+(defun clickup/parse-task (task)
+  "parse alist task from click api for vtable"
+  (list
+   ;; nested status
+   (alist-get 'status (alist-get 'status task))
+   (alist-get 'name task)
+   (alist-get 'description task)
+  ))
+
+(defun clickup ()
+  "show clickup tasks"
+  (interactive)
+  (progn
+    (switch-to-buffer-other-window "*clickup*") ;; open new buffer or switch
+    (let ((inhibit-read-only t))
+      (erase-buffer)) ;; cleanup read only
+    (let*
+	((inhibit-read-only t)
+	 (data (mapcar #'clickup/parse-task
+		       (alist-get 'tasks
+				  (plz 'get "https://api.clickup.com/api/v2/list/901510813027/task"
+				    :headers `(("Authorization" . ,clickup_api)
+					       ("accept" . "application/json"))
+				    :as #'json-read))))
+	 (table (make-vtable
+		 :columns `((:name "status" :width 10)
+			    (:name "name" :width 50)
+			    (:name "description" :max-width 120))
+		 :divider-width "2px"
+		 :objects data
+		 :insert nil))
+	 )
+	 
+      (vtable-insert table)
+      )
+    (tabulated-list-mode)
+    (vtable-revert-command))
+  )
+
 ;; Happy coding! ;)
 
 (provide 'clickup)
